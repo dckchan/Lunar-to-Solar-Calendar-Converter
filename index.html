@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lunar ↔ Solar Calendar Converter</title>
+    <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.6.12/lunar.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #1a1a2e;
+            --ink-soft: #4a4a6a;
+            --ink-muted: #8888a8;
+            --cream: #faf8f4;
+            --paper: #ffffff;
+            --accent: #c0392b;
+            --accent-light: #e74c3c;
+            --accent-glow: rgba(192, 57, 43, 0.12);
+            --gold: #d4a017;
+            --gold-soft: rgba(212, 160, 23, 0.10);
+            --border: #e8e4dc;
+            --border-focus: #c0392b;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 20px rgba(0,0,0,0.06);
+            --shadow-lg: 0 12px 40px rgba(0,0,0,0.08);
+            --radius: 10px;
+            --radius-lg: 16px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'DM Sans', system-ui, sans-serif;
+            background: var(--cream);
+            color: var(--ink);
+            min-height: 100vh;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* --- Decorative background --- */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -200px;
+            right: -200px;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        body::after {
+            content: '';
+            position: fixed;
+            bottom: -150px;
+            left: -150px;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, var(--gold-soft) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 24px 60px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* --- Header --- */
+        header {
+            text-align: center;
+            margin-bottom: 48px;
+            animation: fadeDown 0.6s ease-out;
+        }
+
+        @keyframes fadeDown {
+            from { opacity: 0; transform: translateY(-16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .moon-icon {
+            font-size: 2.8rem;
+            display: block;
+            margin-bottom: 12px;
+            filter: drop-shadow(0 2px 8px rgba(212,160,23,0.3));
+        }
+
+        h1 {
+            font-family: 'Noto Serif SC', 'Georgia', serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: var(--ink);
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            color: var(--ink-muted);
+            font-size: 0.92rem;
+            margin-top: 8px;
+            font-weight: 400;
+        }
+
+        /* --- Tabs --- */
+        .tab-bar {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+            margin-bottom: 32px;
+            background: var(--paper);
+            border-radius: 12px;
+            padding: 4px;
+            max-width: 440px;
+            margin-left: auto;
+            margin-right: auto;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+            animation: fadeDown 0.6s ease-out 0.1s both;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 9px;
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--ink-muted);
+            transition: all 0.25s ease;
+        }
+
+        .tab-btn.active {
+            background: var(--accent);
+            color: white;
+            box-shadow: 0 2px 8px rgba(192,57,43,0.25);
+        }
+
+        .tab-btn:not(.active):hover {
+            color: var(--ink);
+            background: rgba(0,0,0,0.03);
+        }
+
+        /* --- Panels --- */
+        .panels-wrapper {
+            position: relative;
+            animation: fadeUp 0.5s ease-out 0.2s both;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .panel {
+            display: none;
+            background: var(--paper);
+            padding: 36px;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border);
+            max-width: 520px;
+            margin: 0 auto;
+        }
+
+        .panel.active { display: block; }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 28px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .panel-header h2 {
+            font-family: 'Noto Serif SC', serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .panel-header .icon {
+            font-size: 1.4rem;
+        }
+
+        /* --- Form fields --- */
+        .field { margin-bottom: 18px; }
+
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 6px;
+            color: var(--ink-soft);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        input[type="date"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 15px;
+            font-family: 'DM Sans', sans-serif;
+            color: var(--ink);
+            background: var(--cream);
+            transition: all 0.2s ease;
+            -webkit-appearance: none;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--border-focus);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+            background: var(--paper);
+        }
+
+        .field-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+        }
+
+        .leap-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 4px 0 18px;
+            padding: 10px 14px;
+            background: var(--gold-soft);
+            border-radius: var(--radius);
+            border: 1px solid rgba(212,160,23,0.15);
+        }
+
+        .leap-row input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--gold);
+            cursor: pointer;
+        }
+
+        .leap-row label {
+            margin: 0;
+            font-weight: 500;
+            font-size: 0.9rem;
+            text-transform: none;
+            letter-spacing: 0;
+            color: var(--ink-soft);
+            cursor: pointer;
+        }
+
+        /* --- Button --- */
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 13px 20px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(192,57,43,0.2);
+        }
+
+        .btn:hover { background: var(--accent-light); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(192,57,43,0.3); }
+        .btn:active { transform: translateY(0); }
+        .btn:disabled { background: var(--ink-muted); cursor: not-allowed; box-shadow: none; }
+
+        /* --- Result --- */
+        .result {
+            margin-top: 24px;
+            padding: 20px;
+            background: var(--cream);
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            min-height: 72px;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+        .result.has-data {
+            border-color: var(--accent);
+            border-left: 4px solid var(--accent);
+            background: linear-gradient(135deg, var(--accent-glow), var(--cream));
+        }
+
+        .result .primary {
+            font-family: 'Noto Serif SC', serif;
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--ink);
+            margin-bottom: 8px;
+        }
+
+        .result .detail {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--ink-soft);
+            font-size: 0.88rem;
+            margin-top: 5px;
+        }
+
+        .result .detail .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            background: rgba(192,57,43,0.08);
+            border-radius: 5px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .result .placeholder {
+            color: var(--ink-muted);
+            font-size: 0.9rem;
+        }
+
+        .result .error {
+            color: #c0392b;
+            font-weight: 500;
+        }
+
+        /* --- Today button --- */
+        .today-link {
+            display: inline-block;
+            margin-top: 8px;
+            font-size: 0.82rem;
+            color: var(--accent);
+            cursor: pointer;
+            font-weight: 500;
+            border: none;
+            background: none;
+            padding: 0;
+            text-decoration: underline;
+            text-decoration-style: dotted;
+            text-underline-offset: 3px;
+        }
+        .today-link:hover { color: var(--accent-light); }
+
+        /* --- Credit --- */
+        .credit {
+            text-align: center;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--ink-muted);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            animation: fadeDown 0.6s ease-out;
+        }
+
+        /* --- Footer --- */
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            color: var(--ink-muted);
+            font-size: 0.8rem;
+            animation: fadeUp 0.5s ease-out 0.4s both;
+        }
+
+        @media (max-width: 560px) {
+            .container { padding: 24px 16px 40px; }
+            h1 { font-size: 1.6rem; }
+            .panel { padding: 24px 20px; }
+            .field-row { grid-template-columns: 1fr 1fr; }
+            .field-row .field:last-child { grid-column: 1 / -1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <p class="credit">Produced by D. Chan in 2026</p>
+        <header>
+            <span class="moon-icon">🌙</span>
+            <h1>農曆 ↔ 公曆</h1>
+            <p class="subtitle">Chinese Lunar Calendar ↔ Gregorian Calendar &nbsp;·&nbsp; 1900 – 2100</p>
+        </header>
+
+        <!-- Tab bar -->
+        <div class="tab-bar">
+            <button class="tab-btn active" onclick="switchTab('solar')">☀️ Solar → Lunar</button>
+            <button class="tab-btn" onclick="switchTab('lunar')">🌕 Lunar → Solar</button>
+        </div>
+
+        <div class="panels-wrapper">
+            <!-- Solar → Lunar -->
+            <div class="panel active" id="panelSolar">
+                <div class="panel-header">
+                    <span class="icon">📅</span>
+                    <h2>Gregorian to Lunar</h2>
+                </div>
+                <div class="field">
+                    <label for="solarDate">Gregorian Date</label>
+                    <input type="date" id="solarDate">
+                    <button class="today-link" onclick="setToday()">Use today's date</button>
+                </div>
+                <button class="btn" id="btnSolar" onclick="solarToLunar()">
+                    <span>Convert</span> <span>→</span>
+                </button>
+                <div class="result" id="solarResult">
+                    <span class="placeholder">Select a date and click Convert</span>
+                </div>
+            </div>
+
+            <!-- Lunar → Solar -->
+            <div class="panel" id="panelLunar">
+                <div class="panel-header">
+                    <span class="icon">🌕</span>
+                    <h2>Lunar to Gregorian</h2>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="lunarYear">Year 年</label>
+                        <input type="number" id="lunarYear" value="2024" min="1900" max="2100">
+                    </div>
+                    <div class="field">
+                        <label for="lunarMonth">Month 月</label>
+                        <select id="lunarMonth"></select>
+                    </div>
+                    <div class="field">
+                        <label for="lunarDay">Day 日</label>
+                        <select id="lunarDay"></select>
+                    </div>
+                </div>
+                <div class="leap-row">
+                    <input type="checkbox" id="isLeap">
+                    <label for="isLeap">Leap month 闰月</label>
+                </div>
+                <button class="btn" id="btnLunar" onclick="lunarToSolar()">
+                    <span>Convert</span> <span>→</span>
+                </button>
+                <div class="result" id="lunarResult">
+                    <span class="placeholder">Enter a lunar date and click Convert</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            ⚠️ Based on the Chinese Lunar Calendar algorithm &nbsp;·&nbsp; Valid range: 1900 – 2100<br>
+            For Islamic, Hebrew, or Japanese calendars, a different converter is needed.
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+         *  INIT & HELPERS
+         * ========================================================= */
+
+        const WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        const WEEKDAYS_ZH = ['日','一','二','三','四','五','六'];
+
+        // Set date input to today
+        function setToday() {
+            const now = new Date();
+            const iso = now.getFullYear() + '-' +
+                        String(now.getMonth()+1).padStart(2,'0') + '-' +
+                        String(now.getDate()).padStart(2,'0');
+            document.getElementById('solarDate').value = iso;
+        }
+
+        // Populate month / day selects
+        function populateSelects() {
+            const mSel = document.getElementById('lunarMonth');
+            const dSel = document.getElementById('lunarDay');
+            mSel.innerHTML = '';
+            dSel.innerHTML = '';
+            for (let i = 1; i <= 12; i++) {
+                const o = document.createElement('option');
+                o.value = i;
+                o.textContent = i + '月';
+                mSel.appendChild(o);
+            }
+            for (let i = 1; i <= 30; i++) {
+                const o = document.createElement('option');
+                o.value = i;
+                o.textContent = i + '日';
+                dSel.appendChild(o);
+            }
+        }
+
+        /* =========================================================
+         *  TAB SWITCHING
+         * ========================================================= */
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach((b, i) => {
+                b.classList.toggle('active', (tab === 'solar' && i === 0) || (tab === 'lunar' && i === 1));
+            });
+            document.getElementById('panelSolar').classList.toggle('active', tab === 'solar');
+            document.getElementById('panelLunar').classList.toggle('active', tab === 'lunar');
+        }
+
+        /* =========================================================
+         *  SOLAR → LUNAR
+         * ========================================================= */
+        function solarToLunar() {
+            const dateStr = document.getElementById('solarDate').value;
+            const el = document.getElementById('solarResult');
+
+            if (!dateStr) {
+                showError(el, 'Please select a date.');
+                return;
+            }
+
+            try {
+                const [y, m, d] = dateStr.split('-').map(Number);
+                if (y < 1900 || y > 2100) {
+                    showError(el, 'Year must be between 1900 and 2100.');
+                    return;
+                }
+
+                const solar = Solar.fromYmd(y, m, d);
+                const lunar = solar.getLunar();
+
+                const monthLabel = (lunar.getMonth() < 0 ? '闰' : '') + lunar.getMonthInChinese() + '月';
+                const dayLabel   = lunar.getDayInChinese();
+                const yearLabel  = lunar.getYearInChinese();
+                const shengxiao  = lunar.getYearShengXiao();
+                const ganzhiY    = lunar.getYearInGanZhi();
+                const ganzhiM    = lunar.getMonthInGanZhi();
+                const ganzhiD    = lunar.getDayInGanZhi();
+
+                // Jieqi (solar term)
+                let jieqi = '';
+                try { jieqi = lunar.getJieQi(); } catch(_){}
+
+                el.classList.add('has-data');
+                el.innerHTML = `
+                    <div class="primary">${yearLabel}年 ${monthLabel}${dayLabel}</div>
+                    <div class="detail"><span class="tag">${shengxiao}年</span> ${ganzhiY}年 ${ganzhiM}月 ${ganzhiD}日</div>
+                    ${jieqi ? `<div class="detail">节气: <strong>${jieqi}</strong></div>` : ''}
+                `;
+            } catch (e) {
+                console.error('Solar→Lunar error:', e);
+                showError(el, 'Conversion failed — the date may be outside the supported range.');
+            }
+        }
+
+        /* =========================================================
+         *  LUNAR → SOLAR
+         * ========================================================= */
+        function lunarToSolar() {
+            const y    = parseInt(document.getElementById('lunarYear').value, 10);
+            const m    = parseInt(document.getElementById('lunarMonth').value, 10);
+            const d    = parseInt(document.getElementById('lunarDay').value, 10);
+            const leap = document.getElementById('isLeap').checked;
+            const el   = document.getElementById('lunarResult');
+
+            if (isNaN(y) || isNaN(m) || isNaN(d)) {
+                showError(el, 'Please fill in all fields.');
+                return;
+            }
+            if (y < 1900 || y > 2100) {
+                showError(el, 'Year must be between 1900 and 2100.');
+                return;
+            }
+            if (m < 1 || m > 12 || d < 1 || d > 30) {
+                showError(el, 'Month: 1-12, Day: 1-30.');
+                return;
+            }
+
+            try {
+                // Leap-month aware construction
+                let lunar;
+                if (leap) {
+                    // Construct via the leap-month-aware factory
+                    // lunar-javascript uses negative month for leap months
+                    lunar = Lunar.fromYmd(y, -m, d);
+                } else {
+                    lunar = Lunar.fromYmd(y, m, d);
+                }
+
+                const solar   = lunar.getSolar();
+                const sY      = solar.getYear();
+                const sM      = solar.getMonth();
+                const sD      = solar.getDay();
+                const dateOut = sY + '-' + String(sM).padStart(2,'0') + '-' + String(sD).padStart(2,'0');
+
+                const jsDate  = new Date(sY, sM - 1, sD);
+                const weekday = WEEKDAYS[jsDate.getDay()];
+                const weekZh  = '星期' + WEEKDAYS_ZH[jsDate.getDay()];
+
+                el.classList.add('has-data');
+                el.innerHTML = `
+                    <div class="primary">${dateOut}</div>
+                    <div class="detail">${weekday} &nbsp;·&nbsp; ${weekZh}</div>
+                `;
+            } catch (e) {
+                console.error('Lunar→Solar error:', e);
+                showError(el, 'Conversion failed — that lunar date may not exist (check leap month / day).');
+            }
+        }
+
+        /* =========================================================
+         *  UTILITIES
+         * ========================================================= */
+        function showError(el, msg) {
+            el.classList.remove('has-data');
+            el.innerHTML = `<span class="error">⚠️ ${msg}</span>`;
+        }
+
+        /* =========================================================
+         *  BOOT
+         * ========================================================= */
+        window.addEventListener('DOMContentLoaded', () => {
+            populateSelects();
+            setToday();
+        });
+
+        window.addEventListener('load', () => {
+            // Verify library loaded
+            if (typeof Solar === 'undefined' || typeof Lunar === 'undefined') {
+                const msg = '<span class="error">⚠️ Calendar library failed to load. Please check your internet connection and refresh.</span>';
+                document.getElementById('solarResult').innerHTML = msg;
+                document.getElementById('lunarResult').innerHTML = msg;
+                document.querySelectorAll('.btn').forEach(b => b.disabled = true);
+                return;
+            }
+            // Auto-convert today
+            solarToLunar();
+        });
+    </script>
+</body>
+</html>
